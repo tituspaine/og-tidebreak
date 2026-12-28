@@ -72,11 +72,14 @@ footer{width:100%;align-items:center;display:flex;justify-content:center;flex-di
   #card h2,#card .value{font-size:24px;margin:4px 0}
   #endStats{margin:6px 0}
 }
+#night{color:#ffdfa4;min-height:40px;border:1px solid #ffcf986b;border-radius:22px;padding:0 17px;background:#102747c9;font-size:14px}
+#night.active{background:#ffc374;color:#172b42}
+@media(max-height:510px) and (orientation:landscape){footer{gap:5px}#night{font-size:13px;min-height:33px}#heading p{display:none}}
 </style>
 <link rel="manifest" href="/app.webmanifest">
 <link rel="apple-touch-icon" href="/icon-192.png">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
-<meta name="description" content="Sweep a curved sail around the horizon. Bank a glowing pearl through moving beacons and clear five tides before you lose all three pearls.">
+<meta name="description" content="Bank pearls through five tides, then sail After Dark through eight more with armored beacons, locks, chains, twin sails and prism shots.">
 <link rel="author" href="https://github.com/tituspaine/og-tidebreak">
 <script src="/install.js" defer></script>
 </head>
@@ -108,6 +111,7 @@ footer{width:100%;align-items:center;display:flex;justify-content:center;flex-di
 <div id="arena"><div id="banner" role="status" hidden></div></div>
 <footer>
   <span id="stat" hidden></span>
+  <button id="night">After dark · 8 tides</button>
   <button class="play" id="play">Play <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 3 12 7-12 7Z" fill="currentColor"/></svg></button>
   <div id="hint">Drag around the ring or steer with ← →</div>
 </footer>
@@ -135,14 +139,32 @@ const angle = q => Math.atan2(q.y, q.x)
 const mobile = matchMedia('(pointer: coarse)').matches
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 const fmt = n => String(n).padStart(6,'0')
-let sound, quiet=false, high=0
+let sound, quiet=false, high=0,night=false,nightHigh=0,classicHigh=0
+const rules=[
+ ['Sea glass','Break the outer rings. Armored beacons need two hits.','armor'],
+ ['The key','Light the gold key to unlock the blue beacons.','key'],
+ ['Twin moons','Two opposed sails share each return.','twin'],
+ ['Elastic tide','Beacons drift in and out. Follow their paths.','drift'],
+ ['Chain lights','Follow the gold beacon. Each hit reveals the next.','chain'],
+ ['Prism','Hitting the violet prism splits off a second shot.','prism'],
+ ['Undercurrent','Coral armor, drifting orbits and two short sails.','armor drift twin'],
+ ['Crown jewel','Find the key, then break the drifting shells.','key armor drift prism']
+]
+const applies=rule=>night&&rules[level-1][2].includes(rule)
+const tides=()=>night?8:5
+let keyFound=false,echoes=[]
+function locked(b){return applies('key')&&!keyFound&&!b.key||applies('chain')&&beacons[0]!==b}
+
 try {
   quiet = localStorage.getItem('tidebreak.muted') === 'yes'
-  high = Number(localStorage.getItem('tidebreak.record')) || 0
+  nightHigh=Number(localStorage.getItem('tidebreak.night'))||0
+  high = classicHigh = Number(localStorage.getItem('tidebreak.record')) || 0
 } catch {}
 function save() {
   try {
-    localStorage.setItem('tidebreak.record', high)
+    if(night)nightHigh=high
+    else classicHigh=high
+    localStorage.setItem(night?'tidebreak.night':'tidebreak.record',high)
     localStorage.setItem('tidebreak.muted', quiet?'yes':'no')
   } catch {}
 }
@@ -248,14 +270,15 @@ function clearInput(){
   keys.clear();finger=null;aim=null
 }
 function beaconAt(b,time=0){
-  return polar(b.phase+b.speed*(elapsed+time),b.radius)
+  const r=b.radius+(applies('drift')?.115*Math.sin(b.phase+(elapsed+time)*1.12):0)
+  return polar(b.phase+b.speed*(elapsed+time),r)
 }
 function speed(){
-  return .93+level*.105
+  return night?1.06+level*.047:.93+level*.105
 }
 function setScore(){
   $('score').textContent=fmt(points)
-  $('tide').textContent='Tide '+level+' / 5'
+  $('tide').textContent=(night?'Night ':'Tide ')+level+' / '+tides()
   $('shells').setAttribute('aria-label',orbs+' pearls')
   Array.from($('shells').children).forEach((e,i)=>e.classList.toggle('full',i<orbs))
   $('stat').textContent=(total-beacons.length)+' / '+total+' beacons'+(chain>1?' · ×'+chain:'')
@@ -271,16 +294,22 @@ function serve(text){
   message(text,.91)
 }
 function tide(){
-  elapsed=0;nextWave=0
+  elapsed=0;nextWave=0;echoes=[];keyFound=false
   halfArc=firstArc-.096*(level-1)
-  total=level+2
+  total=night?4+Math.floor(level/2):level+2
+  if(night){
+    halfArc=applies('twin')?.51:.93-level*.034
+    $('hint').textContent=rules[level-1][1]
+  }
   beacons=Array.from({length:total},(_,i)=>({
+    armor:applies('armor')&&i%2===0,key:applies('key')&&i===0,
+    prism:applies('prism')&&i%2===1,grace:0,
     phase:UP+TWO*i/total+.16*(level-1),
     speed:(.10+.047*level)*(i%2===0?1:-1),
     radius:i%2===0?.59:.34
   }))
   sail=-UP
-  serve('Tide '+level)
+  serve(night?rules[level-1][0]:'Tide '+level)
   setScore()
 }
 function load(){
@@ -288,8 +317,14 @@ function load(){
   sparks=[];rings=[];oldHigh=high
   tide()
 }
+$('night').onclick=()=>{
+  night=!night;high=night?nightHigh:classicHigh;home()
+}
 function home(){
   mode='menu';load()
+  $('night').hidden=false;$('night').classList.toggle('active',night)
+  $('night').textContent=night?'After dark ✓  ·  Switch to classic':'After dark · 8 tides'
+  document.querySelector('#heading p').textContent=night?'Eight new tides. Unlock keys, crack shells and split the pearl.':'Return the pearl. Light every beacon.'
   $('mute').inert=$('pause').inert=false
   $('panel').hidden=true
   $('readout').hidden=$('pause').hidden=$('hud').hidden=true
@@ -300,7 +335,7 @@ function home(){
 }
 function start(){
   enableAudio()
-  mode='play'
+  mode='play';$('night').hidden=true
   $('panel').hidden=$('play').hidden=$('brand').hidden=$('heading').hidden=true
   $('readout').hidden=$('pause').hidden=$('hud').hidden=$('stat').hidden=false
   $('mute').inert=$('pause').inert=false
@@ -313,9 +348,10 @@ function openPanel(state){
   const pause=state==='pause', victory=state==='win'
   $('pause').inert=$('mute').inert=true
   $('panel').hidden=false
-  $('chapter').textContent='Tide '+level+' / 5'
+  $('chapter').textContent=(night?'Night ':'Tide ')+level+' / '+tides()
   $('headline').textContent=pause?'Paused':victory?'High tide':'Pearls lost'
   $('explain').textContent=pause?'Point, drag or use ← → to move your sail. Catch the pearl where the white marker glows. Light each orange beacon. Clear each tide quickly for a time bonus and recover one pearl.':victory?'Every beacon is shining. You lit the entire coast.':'Keep the sail on the white marker to catch the next return.'
+  if(pause&&night)$('explain').textContent=rules[level-1][1]+' Steer to the return marker and use the sail edges to aim.'
   $('result').textContent=fmt(points)
   $('endStats').textContent=!pause&&points>oldHigh?'New personal best':'Best '+fmt(Math.max(high,points))
   $('continue').textContent=pause?'Resume':victory?'Play again':'Try again'
@@ -388,6 +424,7 @@ function rebound(offset,launch=false){
   const intended=inward+offset*.95
   let best=launch?Math.PI:.37, heading=intended
   for(const b of beacons){
+    if(locked(b))continue
     const pos=beaconAt(b)
     const travel=Math.hypot(pos.x-pearl.x,pos.y-pearl.y)/speed()
     const lead=beaconAt(b,travel)
@@ -413,7 +450,21 @@ function burst(p,color,count){
     sparks.push({...p,v,color,t:Math.random()*.23+.26})
   }
 }
-function light(index,p){
+function light(index,p,split=false){
+  const b=beacons[index]
+  if(locked(b)||elapsed<b.grace)return
+  if(b.armor){
+    b.armor=false;b.grace=elapsed+.31;points+=75
+    burst(p,'#ace4ff',12);effect(290,160,180);setScore();return
+  }
+  if(b.key){keyFound=true;message('Lock opened',.61)}
+  if(b.prism&&!split){
+    const target=beacons.find(o=>o!==b&&!locked(o))
+    if(target){
+      const q=beaconAt(target,.38),v=polar(Math.atan2(q.y-p.y,q.x-p.x),speed())
+      echoes.push({...p,v,source:b});burst(p,'#c997ff',14)
+    }
+  }
   burst(p,'#ffcf86',22)
   beacons.splice(index,1)
   points+=100*chain
@@ -423,7 +474,7 @@ function light(index,p){
     const bonus=250*orbs+Math.max(0,1000-Math.floor(40*elapsed))
     points+=bonus
     nextWave=1.24;velocity=null
-    message(level===5?'All beacons lit':'Tide clear  +'+bonus,1.15)
+    message(level===tides()?'All beacons lit':'Tide clear  +'+bonus,1.15)
   }
   high=Math.max(points,high)
   save();setScore()
@@ -447,7 +498,7 @@ function step(dt){
   if (nextWave>0){
     nextWave-=dt
     if(nextWave<=0){
-      if(level===5)finish('win')
+      if(level===tides())finish('win')
       else {level++;orbs=Math.min(3,orbs+1);tide()}
     }
     return
@@ -466,8 +517,20 @@ function step(dt){
     const pos=beaconAt(beacons[i])
     if(Math.hypot(pearl.x-pos.x,pearl.y-pos.y)<hitRadius)light(i,pos)
   }
+  if(nextWave)return
+  for(const e of echoes){
+    e.x+=dt*e.v.x;e.y+=dt*e.v.y
+    for(let i=beacons.length-1;i>=0;i--){
+      const p=beaconAt(beacons[i])
+      if(e.source!==beacons[i]&&Math.hypot(p.x-e.x,p.y-e.y)<hitRadius)light(i,p,true)
+    }
+  }
+  echoes=echoes.filter(e=>Math.hypot(e.x,e.y)<edge)
+  if(nextWave)return
   if(Math.hypot(pearl.x,pearl.y)>=edge){
-    const a=angle(pearl), offset=delta(a,sail)/halfArc
+    const a=angle(pearl)
+    let offset=delta(a,sail)/halfArc
+    if(applies('twin')&&Math.abs(offset)>1.03)offset=delta(a,sail+Math.PI)/halfArc
     pearl=polar(a,edge-.002)
     if(Math.abs(offset)<=1.03){
       burst(pearl,'#80ffeb',9);rebound(offset)
@@ -501,7 +564,7 @@ function glow(x,y,r,rgb){
 function drawMarker(x,y,n){
   const a=Math.atan2(y,x)
   ctx.save();ctx.rotate(a)
-  const safe=Math.abs(delta(a,sail))<=halfArc
+  const safe=Math.abs(delta(a,sail))<=halfArc||applies('twin')&&Math.abs(delta(a,sail+Math.PI))<=halfArc
   const fill=safe?'#96ffd7':'#fffde4'
   glow(1,0,.14,safe?'39,255,210':'253,228,158')
   ctx.beginPath();ctx.moveTo(.95,0);ctx.lineTo(1.018,-.044);ctx.lineTo(1.018,.044);ctx.closePath()
@@ -556,6 +619,7 @@ function draw(){
   ctx.save();ctx.translate(CX,CY);ctx.scale(R,R)
   ctx.lineCap='round'
   const glass=ctx.createLinearGradient(0,-1,0,1)
+  if(night)disk(0,0,1,'#371959b3')
   glass.addColorStop(0,'#1254755c');glass.addColorStop(.55,'#07193483');glass.addColorStop(1,'#091D35c2')
   disk(0,0,1,glass)
   stroke(0,0,1.045,'#a0fafa38',.004)
@@ -577,6 +641,9 @@ function draw(){
   }
   ctx.restore()
   drawSail()
+  if(applies('twin')){
+    ctx.save();ctx.rotate(Math.PI);drawSail();ctx.restore()
+  }
   const arrival=intercept()
   if(arrival){
     ctx.save()
@@ -590,7 +657,24 @@ function draw(){
     ctx.save();ctx.setLineDash([.005,.047]);ctx.lineDashOffset=calm?0:elapsed*.13
     segment(pearl,target,'#fff7d996',.012);ctx.restore()
   }
-  beacons.forEach((b,i)=>drawBeacon(beaconAt(b),i))
+  beacons.forEach((b,i)=>{
+    const p=beaconAt(b),{x,y}=p
+    if(locked(b)){
+      disk(x,y,.069,'#13244a');stroke(x,y,.072,'#91bfe4',.008)
+      stroke(x,y-.018,.018,'#91bfe4',.008,Math.PI,TWO)
+      ctx.fillStyle='#91bfe4';ctx.fillRect(x-.026,y-.018,.052,.045);return
+    }
+    drawBeacon(p,i)
+    if(b.armor)stroke(x,y,.119,'#adf2ff',.018)
+    if(b.key||applies('chain')){
+      disk(x,y,.062,'#ffda56')
+      stroke(x,y-.019,.018,'#713c22',.014)
+      segment({x,y},{x,y:y+.038},'#713c22',.013)
+      segment({x,y:y+.027},{x:x+.024,y:y+.027},'#713c22',.013)
+    }
+    if(b.prism){disk(x,y,.045,'#c48bff');stroke(x,y,.081,'#e8baff',.017)}
+  })
+  for(const e of echoes){glow(e.x,e.y,.18,'200,145,255');disk(e.x,e.y,.042,'#f0c4ff')}
   for(const s of sparks) {
     ctx.globalAlpha=Math.min(1,s.t*3.1)
     segment(s,{x:s.x-s.v.x*.052,y:s.y-s.v.y*.052},s.color,.011)

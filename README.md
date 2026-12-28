@@ -2,7 +2,7 @@
 
 [Play in a browser](https://og-tidebreak.tituspainework.workers.dev/) · [OG Games](https://oggames.orendrix.com/#game/tidebreak)
 
-Sweep a curved sail around the horizon. Bank a glowing pearl through moving beacons and clear five tides before you lose all three pearls.
+Bank pearls through five tides, then sail After Dark through eight more with armored beacons, locks, chains, twin sails and prism shots.
 
 ## How to play
 
