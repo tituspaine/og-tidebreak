@@ -1,0 +1,622 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#061827">
+<title>Tidebreak • OG Games</title>
+<style>
+:root{color-scheme:dark;--foam:#f6f9ec;--tangerine:#ffad63;--mint:#72ffdf;--navy:#041628}
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;color:var(--foam);background:var(--navy);font:16px/1.35 system-ui,sans-serif;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+body,main{height:100vh;height:100dvh}
+[hidden]{display:none!important}
+main{isolation:isolate;display:flex;flex-direction:column;align-items:center;position:relative;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));touch-action:none}
+canvas{width:100%;height:100%;display:block;position:absolute;inset:0;pointer-events:none;z-index:-1}
+#coast{z-index:-2}
+header,.hud{display:flex;justify-content:space-between;align-items:center;width:min(100%,720px);gap:10px}
+header>div,.controls,.brand,.play,#shells,.hud>div{display:flex;align-items:center;gap:10px}
+.brand,.label,#stat,.counter{font:700 12px ui-monospace,Menlo,Consolas,monospace;text-transform:uppercase;letter-spacing:1.6px}
+.brand{font:850 15px system-ui,sans-serif;letter-spacing:-.6px;text-transform:none}
+svg{display:block}
+button{border:0;display:flex;align-items:center;justify-content:center;gap:12px;font:inherit;font-weight:750;color:inherit;cursor:pointer;touch-action:manipulation;background:none;padding:0}
+button:focus-visible{outline:3px solid white;outline-offset:3px}
+button:active{transform:scale(.96)}
+.controls button{border:1px solid #b7ffff35;background:#0b273b99;border-radius:50%;width:44px;height:44px}
+.controls svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#mute[aria-pressed=true] .waves,#mute[aria-pressed=false] .cross{display:none}
+#score,.value{font:700 26px ui-monospace,'Courier New',monospace;letter-spacing:-1.2px;font-variant-numeric:tabular-nums}
+.label{color:#bcd2db;font-size:11px}
+#heading{text-align:center;padding-top:clamp(12px,4vh,42px);width:min(92%,500px)}
+h1{margin:0 0 10px}
+h1 svg{width:100%;height:auto;filter:drop-shadow(0 4px 0 #123a49)}
+#heading p,#card p,#hint{margin:0;color:#e2f1f5;font-size:clamp(13px,1.8vh,16px)}
+.hud{margin-top:clamp(6px,2.8vh,24px);padding:0 4px}
+.counter{color:var(--foam);letter-spacing:1px}
+#shells{gap:8px}
+#shells i{width:13px;height:13px;border:1.5px solid #ffecd76a;border-radius:50%}
+#shells i.full{box-shadow:0 0 12px #ffc48666;background:radial-gradient(circle at 34% 29%,#fffdea,#ffc576 65%,#eb794b);border-color:#ffe8af}
+#arena{width:100%;flex:1;min-height:0;position:relative}
+#banner{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);border-radius:999px;white-space:nowrap;background:#08182be8;padding:10px 21px;border:1px solid #ffffff34;font-weight:700;font-size:clamp(14px,2.5vh,20px);pointer-events:none}
+footer{width:100%;align-items:center;display:flex;justify-content:center;flex-direction:column;gap:14px;padding-bottom:clamp(0px,2.2vh,25px)}
+.play{height:56px;min-width:195px;padding:0 36px;color:#082337;background:var(--mint);font-size:18px;border-radius:30px;box-shadow:0 4px 0 #236f70,0 8px 36px #001922aa}
+.play:hover{background:#b7ffee}
+#stat{color:var(--tangerine);font-size:12px}
+#hint{text-align:center;text-shadow:0 1px 8px var(--navy)}
+#panel{position:absolute;inset:0;display:grid;place-items:center;background:#031326a3;backdrop-filter:blur(5px);padding:12px;overflow:auto}
+#card{width:min(100%,370px);text-align:center;border:1px solid #bbfff82e;padding:30px 20px 18px;background:linear-gradient(165deg,#143548f5,#061a2bf8);border-radius:24px;box-shadow:0 18px 72px #020f2473}
+#card h2{margin:8px 0 10px;font-weight:850;font-size:34px;letter-spacing:-1.5px}
+#card .label{color:var(--tangerine)}
+#card p{font-size:15px;text-wrap:balance}
+#card .value{font-size:34px;margin:17px 0;color:var(--mint)}
+#card button{margin:auto;width:min(240px,100%)}
+#card .plain{height:42px;margin-top:12px}
+#endStats{color:#bcd2db;margin:6px 0 20px;font-size:14px}
+.sr{clip-path:inset(100%);overflow:hidden;white-space:nowrap;width:1px;height:1px;position:absolute}
+@media(max-height:670px){
+  #heading{padding-top:8px;width:min(88%,345px)}
+  footer{gap:9px;padding-bottom:4px}
+  .play{height:46px;min-width:168px;font-size:16px}
+  .hud{margin-top:6px}
+}
+@media(max-height:510px) and (orientation:landscape){
+  main{display:grid;grid-template-columns:37% 63%;grid-template-rows:auto 1fr auto}
+  #arena{grid-column:2;grid-row:1/4;height:100%}
+  header,.hud,#heading,footer{grid-column:1;justify-self:center}
+  #heading{width:100%}#heading p,#hint{font-size:12px}
+  .controls{gap:5px}.controls button{width:40px;height:40px}
+  #readout{flex-direction:column;gap:1px;align-items:start}
+  #score{font-size:21px}.hud{flex-direction:column;gap:18px}
+  .play{min-width:135px;padding:0 22px}
+  #card{padding:14px}
+  #card h2,#card .value{font-size:24px;margin:4px 0}
+  #endStats{margin:6px 0}
+}
+</style>
+<link rel="manifest" href="/app.webmanifest">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<meta name="description" content="Sweep a curved sail around the horizon. Bank a glowing pearl through moving beacons and clear five tides before you lose all three pearls.">
+<link rel="author" href="https://github.com/tituspaine/og-tidebreak">
+<script src="/install.js" defer></script>
+</head>
+<body>
+<main>
+<canvas id="coast" aria-hidden="true"></canvas>
+<canvas id="ocean" aria-label="Tidebreak. Catch the glowing pearl with the curved turquoise sail. Light all the orange beacons in each tide."></canvas>
+<header>
+  <div class="brand" id="brand"><svg width="30" height="26" viewBox="0 0 30 26" aria-hidden="true"><path fill="#72ffdf" d="M0 10Q6 1 15 6T30 3Q27 15 15 10T0 14ZM0 20Q6 11 15 16T30 13Q27 25 15 20T0 24Z"/></svg>OG Games</div>
+  <div id="readout" hidden><span class="label">Score</span><strong id="score">000000</strong></div>
+  <div class="controls">
+    <button id="mute" aria-label="Mute sound" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="waves" d="M16 8q4 4 0 8M19 5q7 7 0 14"/><path class="cross" d="m16 9 6 6m0-6-6 6"/></svg></button>
+    <button id="pause" aria-label="Pause game" hidden><svg viewBox="0 0 24 24"><path d="M8 6v12m8-12v12" stroke-width="4"/></svg></button>
+  </div>
+</header>
+<div id="heading">
+<h1><span class="sr">Tidebreak</span>
+<svg aria-hidden="true" viewBox="0 0 445 63">
+<g transform="translate(13 3) skewX(-12)" fill="#f9f5db" fill-rule="evenodd">
+<path d="M0 0h45v13H30v44H15V13H0ZM49 0h15v57H49ZM69 0h23q24 0 24 24v9q0 24-24 24H69Zm15 13v31h8q9 0 9-12v-7q0-12-9-12ZM121 0h40v13h-25v9h21v12h-21v10h25v13h-40Z"/>
+<path fill="#ffb56f" d="M168 0h26q18 0 18 15 0 9-8 12 10 3 10 13 0 17-19 17h-27Zm15 12v10h10q5 0 5-5t-5-5Zm0 21v11h10q6 0 6-5t-6-6ZM219 0h25q21 0 21 19 0 12-10 17l13 21h-17l-11-19h-6v19h-15Zm15 13v13h9q7 0 7-7 0-6-7-6ZM271 0h40v13h-25v9h21v12h-21v10h25v13h-40ZM314 57l17-57h21l17 57h-16l-3-11h-18l-3 11Zm21-23h12l-6-22ZM373 0h15v23l17-23h18l-21 26 22 31h-19l-17-26v26h-15Z"/>
+</g></svg></h1>
+<p>Return the pearl. Light every beacon.</p>
+</div>
+<div id="hud" class="hud" hidden>
+  <div class="counter" id="tide">Tide 1 / 5</div>
+  <div id="shells" aria-label="3 pearls"><i></i><i></i><i></i></div>
+</div>
+<div id="arena"><div id="banner" role="status" hidden></div></div>
+<footer>
+  <span id="stat" hidden></span>
+  <button class="play" id="play">Play <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 3 12 7-12 7Z" fill="currentColor"/></svg></button>
+  <div id="hint">Drag around the ring or steer with ← →</div>
+</footer>
+<section id="panel" role="dialog" aria-modal="true" aria-labelledby="headline" hidden>
+  <div id="card">
+    <div class="label" id="chapter"></div>
+    <h2 id="headline">Paused</h2>
+    <p id="explain"></p>
+    <div class="value" id="result"></div>
+    <div id="endStats"></div>
+    <button class="play" id="continue">Resume</button>
+    <button class="plain" id="secondary">Restart</button>
+  </div>
+</section>
+</main>
+<script>
+'use strict'
+const $ = id => document.getElementById(id)
+const board = $('ocean'), scene = $('coast'), ctx = board.getContext('2d')
+const TWO = Math.PI * 2, UP = -Math.PI / 2
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
+const delta = (a, b) => Math.atan2(Math.sin(a-b), Math.cos(a-b))
+const polar = (a, r) => ({x:Math.cos(a)*r, y:Math.sin(a)*r})
+const angle = q => Math.atan2(q.y, q.x)
+const mobile = matchMedia('(pointer: coarse)').matches
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+const fmt = n => String(n).padStart(6,'0')
+let sound, quiet=false, high=0
+try {
+  quiet = localStorage.getItem('tidebreak.muted') === 'yes'
+  high = Number(localStorage.getItem('tidebreak.record')) || 0
+} catch {}
+function save() {
+  try {
+    localStorage.setItem('tidebreak.record', high)
+    localStorage.setItem('tidebreak.muted', quiet?'yes':'no')
+  } catch {}
+}
+function enableAudio() {
+  if (quiet) return
+  try {
+    sound ||= new AudioContext()
+    if (sound.state === 'suspended') sound.resume().catch(()=>{})
+  } catch {}
+}
+function effect(hz, ms, end) {
+  if (!sound || quiet || sound.state !== 'running') return
+  const osc=sound.createOscillator(), volume=sound.createGain()
+  const start=sound.currentTime, stop=start+ms/1000
+  osc.frequency.setValueAtTime(hz,start)
+  osc.frequency.exponentialRampToValueAtTime(end,stop)
+  volume.gain.setValueAtTime(0,start)
+  volume.gain.linearRampToValueAtTime(.085,start+.007)
+  volume.gain.exponentialRampToValueAtTime(.0001,stop)
+  osc.connect(volume).connect(sound.destination)
+  osc.start(start); osc.stop(stop)
+}
+function showSound() {
+  $('mute').setAttribute('aria-pressed',String(quiet))
+  $('mute').setAttribute('aria-label',quiet?'Turn sound on':'Mute sound')
+}
+$('mute').onclick=()=>{
+  quiet=!quiet
+  enableAudio(); effect(285,160,620)
+  showSound(); save()
+}
+showSound()
+
+let W,H,R,CX,CY,scale
+// Generate the coastline once per layout. Deterministic detail keeps the view still.
+function landscape(c) {
+  let seed=51
+  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  const shore=CY+R*.53
+  const grad=c.createLinearGradient(0,0,0,shore)
+  ;['#021024','#082238','#11516a','#417c87','#f0976d'].forEach((s,i)=>grad.addColorStop([0,.43,.74,.9,1][i],s))
+  c.fillStyle=grad;c.fillRect(0,0,W,shore+1)
+  for(let i=0;i<Math.min(580,W*shore/1100);i++) {
+    const x=rand()*W, y=rand()*shore*.92
+    c.fillStyle='rgba(225,253,255,'+(rand()*.58+.05)+')'
+    const d=rand()*1.4+.5
+    c.fillRect(x,y,d,d)
+  }
+  const sunset=c.createRadialGradient(CX,shore,0,CX,shore,R*1.34)
+  sunset.addColorStop(0,'#ffcd83cf'); sunset.addColorStop(.54,'#fe774229'); sunset.addColorStop(1,'#ffd95a00')
+  c.fillStyle=sunset;c.fillRect(0,0,W,shore)
+  c.fillStyle='#fff0b576'
+  c.beginPath();c.arc(CX,shore,R*.22,Math.PI,TWO);c.fill()
+  for(let i=0;i<55;i++) {
+    c.fillStyle='rgba(255,222,168,'+rand()*.17+')'
+    c.fillRect(rand()*W,shore-rand()*R*.38,rand()*R*.62,rand()*2.2)
+  }
+  for(let layer=0;layer<3;layer++){
+    c.fillStyle=['#435370','#243951','#0c233a'][layer]
+    c.beginPath();c.moveTo(0,shore+1)
+    for(let x=0;x<=W+4;x+=3) {
+      const t=(x-CX)/R
+      const rise=clamp(Math.abs(t)-.15-layer*.18,0,1)
+      const ridge=.29+Math.sin(t*9+layer)*.083+Math.sin(t*22+layer*4)*.039+rand()*.025
+      c.lineTo(x,shore-R*(ridge-layer*.055)*rise)
+    }
+    c.lineTo(W,shore+1);c.fill()
+  }
+  const water=c.createLinearGradient(0,shore,0,H)
+  water.addColorStop(0,'#205269');water.addColorStop(.29,'#0e3049');water.addColorStop(1,'#031325')
+  c.fillStyle=water;c.fillRect(0,shore,W,H-shore)
+  for(let i=0;i<Math.min(5600,W*4);i++) {
+    const x=rand()*W, t=rand()**2, y=shore+t*(H-shore)
+    const reflection=Math.abs(x-CX)<R*(.025+rand()*.34)
+    c.globalAlpha=(1-t)**1.5*rand()*(reflection ? .84 : .4)
+    c.fillStyle=reflection?'#ffb56b':rand()>.4?'#62c5d2':'#00172c'
+    c.fillRect(x,y,(rand()+.08)*(8+t*44),.4+rand()*(1+t*2))
+  }
+  c.globalAlpha=1
+}
+function fit() {
+  const bounds=$('arena').getBoundingClientRect()
+  W=board.clientWidth; H=board.clientHeight
+  CX=bounds.left+bounds.width/2; CY=bounds.top+bounds.height/2
+  R=Math.max(10,Math.min(bounds.width,bounds.height,900)*.453)
+  scale=Math.min(2,window.devicePixelRatio||1,2500/Math.max(W,H))
+  for(const canvas of [board,scene]) {
+    canvas.width=Math.round(W*scale);canvas.height=Math.round(H*scale)
+    canvas.getContext('2d').setTransform(scale,0,0,scale,0,0)
+  }
+  landscape(scene.getContext('2d'))
+}
+
+// World coordinates use the ring radius as one unit. Input is angular,
+// so rotating the phone or resizing a window never changes a shot.
+const edge=.956, hitRadius=.122, firstArc=1.03
+let mode='menu', level, orbs, points, chain, elapsed
+let beacons=[], sparks=[], rings=[], pearl, sail, velocity, aim, path=[]
+let waiting, messageTime, nextWave, halfArc, total, oldHigh
+const keys=new Set()
+let finger=null
+function clearInput(){
+  keys.clear();finger=null;aim=null
+}
+function beaconAt(b,time=0){
+  return polar(b.phase+b.speed*(elapsed+time),b.radius)
+}
+function speed(){
+  return .93+level*.105
+}
+function setScore(){
+  $('score').textContent=fmt(points)
+  $('tide').textContent='Tide '+level+' / 5'
+  $('shells').setAttribute('aria-label',orbs+' pearls')
+  Array.from($('shells').children).forEach((e,i)=>e.classList.toggle('full',i<orbs))
+  $('stat').textContent=(total-beacons.length)+' / '+total+' beacons'+(chain>1?' · ×'+chain:'')
+}
+function message(text,seconds){
+  $('banner').textContent=text;$('banner').hidden=!text
+  messageTime=seconds
+}
+function serve(text){
+  clearInput()
+  path=[];velocity=null;waiting=1.3
+  pearl=polar(sail,edge)
+  message(text,.91)
+}
+function tide(){
+  elapsed=0;nextWave=0
+  halfArc=firstArc-.096*(level-1)
+  total=level+2
+  beacons=Array.from({length:total},(_,i)=>({
+    phase:UP+TWO*i/total+.16*(level-1),
+    speed:(.10+.047*level)*(i%2===0?1:-1),
+    radius:i%2===0?.59:.34
+  }))
+  sail=-UP
+  serve('Tide '+level)
+  setScore()
+}
+function load(){
+  level=1;orbs=3;points=0;chain=1
+  sparks=[];rings=[];oldHigh=high
+  tide()
+}
+function home(){
+  mode='menu';load()
+  $('mute').inert=$('pause').inert=false
+  $('panel').hidden=true
+  $('readout').hidden=$('pause').hidden=$('hud').hidden=true
+  $('brand').hidden=$('heading').hidden=$('play').hidden=false
+  $('stat').hidden=!high;$('stat').textContent='Best '+fmt(high)
+  $('hint').textContent=mobile?'Drag around the ring to steer':'Drag around the ring or steer with ← →'
+  message('',0);fit()
+}
+function start(){
+  enableAudio()
+  mode='play'
+  $('panel').hidden=$('play').hidden=$('brand').hidden=$('heading').hidden=true
+  $('readout').hidden=$('pause').hidden=$('hud').hidden=$('stat').hidden=false
+  $('mute').inert=$('pause').inert=false
+  $('hint').textContent='Catch at the marker. Angle shots with the tips.'
+  load();fit()
+}
+function openPanel(state){
+  clearInput()
+  mode=state
+  const pause=state==='pause', victory=state==='win'
+  $('pause').inert=$('mute').inert=true
+  $('panel').hidden=false
+  $('chapter').textContent='Tide '+level+' / 5'
+  $('headline').textContent=pause?'Paused':victory?'High tide':'Pearls lost'
+  $('explain').textContent=pause?'Point, drag or use ← → to move your sail. Catch the pearl where the white marker glows. Light each orange beacon. Clear each tide quickly for a time bonus and recover one pearl.':victory?'Every beacon is shining. You lit the entire coast.':'Keep the sail on the white marker to catch the next return.'
+  $('result').textContent=fmt(points)
+  $('endStats').textContent=!pause&&points>oldHigh?'New personal best':'Best '+fmt(Math.max(high,points))
+  $('continue').textContent=pause?'Resume':victory?'Play again':'Try again'
+  $('secondary').textContent=pause?'Restart':'Main menu'
+  $('continue').focus({preventScroll:true})
+}
+function resume(){
+  $('panel').hidden=true
+  $('mute').inert=$('pause').inert=false
+  clearInput();mode='play';tick=performance.now()
+}
+function togglePause(){
+  if(mode==='play')openPanel('pause')
+  else if(mode==='pause')resume()
+}
+function finish(state){
+  high=Math.max(high,points);save()
+  effect(state==='win'?390:230,430,state==='win'?1240:58)
+  openPanel(state)
+}
+$('play').onclick=start
+$('pause').onclick=togglePause
+$('continue').onclick=()=>mode==='pause'?resume():start()
+$('secondary').onclick=()=>mode==='pause'?start():home()
+document.addEventListener('visibilitychange',()=>{
+  if (document.hidden&&mode==='play') openPanel('pause')
+})
+window.addEventListener('blur',()=>{
+  clearInput(); if(mode==='play')openPanel('pause')
+})
+function pointer(e){
+  if (mode!=='play'||e.target.closest('button')||(!e.isPrimary)) return
+  if(e.type==='pointerdown'){
+    e.currentTarget.setPointerCapture(e.pointerId)
+    finger=e.pointerId
+  } else if (e.pointerType!=='mouse'&&finger!==e.pointerId) return
+  const x=e.clientX-CX,y=e.clientY-CY
+  if (Math.hypot(x,y)>R*.12) aim=Math.atan2(y,x)
+}
+const main=document.querySelector('main')
+main.addEventListener('pointerdown',pointer)
+main.addEventListener('pointermove',pointer)
+for (const name of ['pointerup','pointercancel']) {
+  main.addEventListener(name,e=>{if(finger===e.pointerId)finger=null})
+}
+const steering=['ArrowLeft','ArrowRight','KeyA','KeyD']
+window.addEventListener('keydown',e=>{
+  if(e.metaKey||e.ctrlKey||e.altKey)return
+  if(steering.includes(e.code)){
+    if(mode==='play'){e.preventDefault();keys.add(e.code);aim=null}
+    return
+  }
+  if(e.repeat)return
+  if(e.code==='KeyP'||e.code==='Escape') togglePause()
+  if(e.code==='KeyM') $('mute').click()
+  if(e.code==='Space'||e.code==='Enter'){
+    if(e.target.closest('button'))return
+    e.preventDefault()
+    if(mode==='menu')start()
+    else if(mode==='play')togglePause()
+    else $('continue').click()
+  }
+})
+window.addEventListener('keyup',e=>keys.delete(e.code))
+
+// Catch offsets aim the next return. A small aiming assist bends the initial
+// launch toward a beacon within the cone, accounting for the beacon's orbit.
+function rebound(offset,launch=false){
+  const inward=angle(pearl)+Math.PI
+  const intended=inward+offset*.95
+  let best=launch?Math.PI:.37, heading=intended
+  for(const b of beacons){
+    const pos=beaconAt(b)
+    const travel=Math.hypot(pos.x-pearl.x,pos.y-pearl.y)/speed()
+    const lead=beaconAt(b,travel)
+    const bearing=Math.atan2(lead.y-pearl.y,lead.x-pearl.x)
+    const diff=Math.abs(delta(bearing,intended))
+    if(diff<best){best=diff;heading=bearing}
+  }
+  velocity=polar(heading,speed())
+  effect(155,125,430)
+}
+function intercept(){
+  if(!velocity)return null
+  const denom=velocity.x**2+velocity.y**2
+  const proj=-(velocity.x*pearl.x+velocity.y*pearl.y)/denom
+  const dt=proj+Math.sqrt(Math.max(0,proj*proj+(edge**2-pearl.x**2-pearl.y**2)/denom))
+  return {x:pearl.x+velocity.x*dt,y:pearl.y+velocity.y*dt,dt}
+}
+function burst(p,color,count){
+  rings.push({...p,color,t:0})
+  if(calm)return
+  for(let i=0;i<count;i++){
+    const v=polar(Math.random()*TWO,.2+Math.random()*.61)
+    sparks.push({...p,v,color,t:Math.random()*.23+.26})
+  }
+}
+function light(index,p){
+  burst(p,'#ffcf86',22)
+  beacons.splice(index,1)
+  points+=100*chain
+  chain=Math.min(5,chain+1)
+  effect(560,230,1120+120*chain)
+  if(!beacons.length){
+    const bonus=250*orbs+Math.max(0,1000-Math.floor(40*elapsed))
+    points+=bonus
+    nextWave=1.24;velocity=null
+    message(level===5?'All beacons lit':'Tide clear  +'+bonus,1.15)
+  }
+  high=Math.max(points,high)
+  save();setScore()
+}
+function step(dt){
+  if(mode==='menu'){
+    if(!calm)elapsed+=dt*.8
+    return
+  }
+  if(mode!=='play')return
+  elapsed+=dt
+  if(messageTime>0&&(messageTime-=dt)<=0)$('banner').hidden=true
+  for (const s of sparks) {
+    s.t-=dt;s.x+=s.v.x*dt;s.y+=s.v.y*dt;s.v.y+=dt*.65
+  }
+  sparks=sparks.filter(s=>s.t>0)
+  for (const r of rings)r.t+=dt
+  rings=rings.filter(r=>r.t<.5)
+  for(const q of path)q.t-=dt
+  path=path.filter(q=>q.t>0)
+  if (nextWave>0){
+    nextWave-=dt
+    if(nextWave<=0){
+      if(level===5)finish('win')
+      else {level++;orbs=Math.min(3,orbs+1);tide()}
+    }
+    return
+  }
+  const turn=Number(keys.has('ArrowRight')||keys.has('KeyD'))-Number(keys.has('ArrowLeft')||keys.has('KeyA'))
+  if(turn)sail-=turn*dt*5
+  else if(aim!==null)sail+=clamp(delta(aim,sail),-12*dt,12*dt)
+  if(waiting>0){
+    waiting-=dt;pearl=polar(sail,edge)
+    if(waiting<=0)rebound(0,true)
+    return
+  }
+  path.push({...pearl,t:.19})
+  pearl.x+=velocity.x*dt;pearl.y+=velocity.y*dt
+  for(let i=beacons.length-1;i>=0;i--){
+    const pos=beaconAt(beacons[i])
+    if(Math.hypot(pearl.x-pos.x,pearl.y-pos.y)<hitRadius)light(i,pos)
+  }
+  if(Math.hypot(pearl.x,pearl.y)>=edge){
+    const a=angle(pearl), offset=delta(a,sail)/halfArc
+    pearl=polar(a,edge-.002)
+    if(Math.abs(offset)<=1.03){
+      burst(pearl,'#80ffeb',9);rebound(offset)
+    } else {
+      orbs--;chain=1
+      setScore();burst(pearl,'#ff936f',25)
+      if(!orbs)finish('lose')
+      else {effect(290,260,78);serve(orbs===1?'Last pearl':'Pearl lost')}
+    }
+  }
+}
+
+// The playfield and all sprites use vector paths and gradients.
+function disk(x,y,r,fill){
+  ctx.beginPath();ctx.arc(x,y,r,0,TWO)
+  ctx.fillStyle=fill;ctx.fill()
+}
+function stroke(x,y,r,color,w,start=0,end=TWO){
+  ctx.beginPath();ctx.arc(x,y,r,start,end)
+  ctx.strokeStyle=color;ctx.lineWidth=w;ctx.stroke()
+}
+function segment(p,q,color,w){
+  ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y)
+  ctx.strokeStyle=color;ctx.lineWidth=w;ctx.stroke()
+}
+function glow(x,y,r,rgb){
+  const g=ctx.createRadialGradient(x,y,0,x,y,r)
+  g.addColorStop(0,'rgba('+rgb+',.62)');g.addColorStop(.46,'rgba('+rgb+',.16)');g.addColorStop(1,'rgba('+rgb+',0)')
+  disk(x,y,r,g)
+}
+function drawMarker(x,y,n){
+  const a=Math.atan2(y,x)
+  ctx.save();ctx.rotate(a)
+  const safe=Math.abs(delta(a,sail))<=halfArc
+  const fill=safe?'#96ffd7':'#fffde4'
+  glow(1,0,.14,safe?'39,255,210':'253,228,158')
+  ctx.beginPath();ctx.moveTo(.95,0);ctx.lineTo(1.018,-.044);ctx.lineTo(1.018,.044);ctx.closePath()
+  ctx.strokeStyle='#133641';ctx.lineWidth=.015;ctx.stroke()
+  ctx.fillStyle=fill;ctx.fill()
+  if(n<.55){
+    stroke(0,0,1.05,fill,.017,-.21,.21)
+  }
+  ctx.restore()
+}
+function drawBeacon(p,index) {
+  const {x,y}=p
+  const variation=calm?0:Math.sin(elapsed*4+index)
+  glow(x,y,.21,'255,134,48')
+  stroke(x,y,.098+variation*.007,'#fff0c0aa',.005)
+  disk(x,y,.079,'#482b32')
+  stroke(x,y,.076,'#ffb163',.013)
+  const r=.06+variation*.002
+  ctx.save();ctx.translate(x,y);ctx.rotate(Math.PI/4+elapsed*.24)
+  ctx.fillStyle='#ff893c';ctx.fillRect(-r*.68,-r*.68,r*1.36,r*1.36)
+  ctx.fillStyle='#fff4c0';ctx.fillRect(-r*.39,-r*.39,r*.78,r*.78)
+  ctx.restore()
+}
+function drawSail(){
+  ctx.save();ctx.rotate(sail)
+  const a=halfArc, main='#6effde'
+  for(const [r,color,w] of [[1,'#051827da',.093],[1,'#25ffd332',.128],[1,'#047e82',.064],[.99,main,.043],[.983,'#ebffe6',.012]]){
+    stroke(0,0,r,color,w,-a,a)
+  }
+  for(const t of [-a,a]){
+    const p=polar(t,1)
+    glow(p.x,p.y,.14,'56,255,201')
+    disk(p.x,p.y,.032,'#e6fff6')
+  }
+  for(const s of [-1,0,1])stroke(0,0,1.045,'#adffeb',.009,.07*s-.019,.07*s+.019)
+  ctx.restore()
+}
+function drawPearl(){
+  if(nextWave>0||mode==='win'||mode==='lose')return
+  const {x,y}=pearl
+  for(const p of path) {
+    const opacity=p.t/.19
+    disk(p.x,p.y,.033*opacity,'rgba(208,255,255,'+opacity*.22+')')
+  }
+  glow(x,y,.186,'187,249,255')
+  disk(x,y,.049,'#174f62')
+  disk(x,y,.042,'#a2f8ff')
+  disk(x-.004,y-.005,.036,'#fffde9')
+}
+function draw(){
+  ctx.clearRect(0,0,W,H)
+  ctx.save();ctx.translate(CX,CY);ctx.scale(R,R)
+  ctx.lineCap='round'
+  const glass=ctx.createLinearGradient(0,-1,0,1)
+  glass.addColorStop(0,'#1254755c');glass.addColorStop(.55,'#07193483');glass.addColorStop(1,'#091D35c2')
+  disk(0,0,1,glass)
+  stroke(0,0,1.045,'#a0fafa38',.004)
+  stroke(0,0,1,'#031623a6',.024)
+  stroke(0,0,1,'#a9e0ecbb',.009)
+  for(let i=0;i<72;i++){
+    const a=TWO*i/72
+    segment(polar(a,1.026),polar(a,i%6===0?1.068:1.037),i%6===0?'#d4f6ffae':'#d4f6ff6c',.006)
+  }
+  ctx.setLineDash([.018,.035])
+  for(const r of [.34,.59]) stroke(0,0,r,'#f9dfac5c',.005)
+  ctx.setLineDash([])
+  // Small star at the center of the compass.
+  ctx.save();ctx.rotate(Math.PI*.25)
+  for(let i=0;i<4;i++){
+    ctx.rotate(Math.PI/2)
+    ctx.beginPath();ctx.moveTo(0,.012);ctx.lineTo(.058,0);ctx.lineTo(0,-.012)
+    ctx.fillStyle='#adf1ff70';ctx.fill()
+  }
+  ctx.restore()
+  drawSail()
+  const arrival=intercept()
+  if(arrival){
+    ctx.save()
+    ctx.setLineDash([.008,.04])
+    segment(pearl,arrival,'#f0fffa9c',.009)
+    ctx.restore()
+    drawMarker(arrival.x,arrival.y,arrival.dt)
+  }
+  if(mode==='menu'){
+    const target=beaconAt(beacons[0])
+    ctx.save();ctx.setLineDash([.005,.047]);ctx.lineDashOffset=calm?0:elapsed*.13
+    segment(pearl,target,'#fff7d996',.012);ctx.restore()
+  }
+  beacons.forEach((b,i)=>drawBeacon(beaconAt(b),i))
+  for(const s of sparks) {
+    ctx.globalAlpha=Math.min(1,s.t*3.1)
+    segment(s,{x:s.x-s.v.x*.052,y:s.y-s.v.y*.052},s.color,.011)
+  }
+  for(const r of rings){
+    ctx.globalAlpha=1-r.t*2
+    stroke(r.x,r.y,.04+Math.sqrt(r.t)*.28,r.color,.01)
+  }
+  ctx.globalAlpha=1
+  drawPearl()
+  ctx.restore()
+}
+let tick=performance.now(), remainder=0
+function frame(now){
+  remainder+=clamp((now-tick)/1000,0,.08);tick=now
+  while(remainder>=1/120){
+    step(1/120)
+    remainder-=1/120
+  }
+  if(mode==='play'||mode==='menu')draw()
+  requestAnimationFrame(frame)
+}
+home()
+window.addEventListener('resize',()=>{fit();draw()})
+new ResizeObserver(()=>{fit();draw()}).observe($('arena'))
+requestAnimationFrame(frame)
+</script>
+</body>
+</html>
